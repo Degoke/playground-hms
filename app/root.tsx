@@ -5,10 +5,16 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLoaderData,
 } from "react-router";
 
 import type { Route } from "./+types/root";
 import "./app.css";
+import "@mantine/core/styles.css";
+import "@mantine/dates/styles.css";
+import { MantineProvider, ColorSchemeScript } from "@mantine/core";
+import { AppLayout } from "./components/AppLayout";
+import { getCurrentUser } from "./lib/auth";
 
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -31,9 +37,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Meta />
         <Links />
+        <ColorSchemeScript />
       </head>
       <body>
-        {children}
+        <MantineProvider>
+          {children}
+        </MantineProvider>
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -41,8 +50,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+export async function loader({ request }: Route.LoaderArgs) {
+  const currentUser = getCurrentUser(request);
+  return { currentUser };
+}
+
 export default function App() {
-  return <Outlet />;
+  const { currentUser } = useLoaderData<typeof loader>();
+  return (
+    <AppLayout currentUser={currentUser}>
+      <Outlet />
+    </AppLayout>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
