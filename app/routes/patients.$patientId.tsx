@@ -25,7 +25,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       ],
     }),
     // Get patient summary instead of separate vitals
-    getByUrl(`http://hapi.fhir.org/baseR4/Patient/${patientId}/$summary`),
+    getByUrl(`Patient/${patientId}/$summary`),
   ]);
 
   if (!patient) {
@@ -406,47 +406,95 @@ export default function PatientDetailPage() {
                         </Stack>
                       </Paper>
 
-                      {/* Other Resources - only those referenced in this encounter */}
-                      <Paper withBorder p="md" bg="gray.0">
+                      {/* Procedures - only those with encounter reference */}
+                      <Paper withBorder p="md" bg="red.0">
                         <Stack gap="sm">
                           <Group>
-                            <Title order={6} c="gray">Other Resources</Title>
-                            <Badge size="sm" color="gray" variant="outline">
-                              {Object.entries(refMap).filter(([key, resource]) => {
-                                if (resource && !["Encounter", "Practitioner", "Organization", "Condition", "Observation"].includes(resource.resourceType)) {
-                                  const isReferenced = resource.encounter?.reference === `Encounter/${enc.id}` ||
-                                    (resource.subject?.reference && resource.subject.reference.includes("Patient/"));
-                                  return isReferenced;
-                                }
-                                return false;
-                              }).length} resource(s)
+                            <Title order={6} c="red">Procedures</Title>
+                            <Badge size="sm" color="red" variant="outline">
+                              {Object.entries(refMap).filter(([key, resource]) =>
+                                resource && resource.resourceType === "Procedure" &&
+                                resource.encounter?.reference === `Encounter/${enc.id}`
+                              ).length} procedure(s)
                             </Badge>
                           </Group>
-                        <Stack gap="sm">
-                          {Object.entries(refMap).map(([key, resource]) => {
-                            if (resource && !["Encounter", "Practitioner", "Organization", "Condition", "Observation"].includes(resource.resourceType)) {
-                              // Check if this resource is referenced by this encounter
-                              const isReferenced = 
-                                (resource.encounter?.reference === `Encounter/${enc.id}`) ||
-                                (resource.context?.reference === `Encounter/${enc.id}`) ||
-                                (enc.appointment?.some((appt: any) => appt.reference === key)) ||
-                                (enc.location?.some((loc: any) => loc.location?.reference === key));
-                              
-                              if (isReferenced) {
+                          <Stack gap="sm">
+                            {Object.entries(refMap).map(([key, resource]) => {
+                              if (resource && resource.resourceType === "Procedure" &&
+                                  resource.encounter?.reference === `Encounter/${enc.id}`) {
                                 return (
-                                  <ResourceCard 
-                                    key={`encounter-${enc.id}-other-${key}`}
-                                    resource={resource} 
+                                  <ResourceCard
+                                    key={`encounter-${enc.id}-procedure-${key}`}
+                                    resource={resource}
                                     getDisplayForRef={getDisplayForRef}
                                   />
                                 );
                               }
-                            }
-                            return null;
-                          })}
-                        </Stack>
+                              return null;
+                            })}
+                          </Stack>
                         </Stack>
                       </Paper>
+
+                      {/* Locations - those referenced in this encounter */}
+                      <Paper withBorder p="md" bg="yellow.0">
+                        <Stack gap="sm">
+                          <Group>
+                            <Title order={6} c="yellow">Locations</Title>
+                            <Badge size="sm" color="yellow" variant="outline">
+                              {enc.location?.length || 0} location(s)
+                            </Badge>
+                          </Group>
+                          <Stack gap="sm">
+                            {enc.location?.map((loc: any, idx: number) => {
+                              const locRef = loc.location?.reference;
+                              const normalizedRef = normalizeRef(locRef);
+                              const locationRes = normalizedRef ? refMap[normalizedRef] : null;
+                              if (locationRes && locationRes.resourceType === "Location") {
+                                return (
+                                  <ResourceCard
+                                    key={`encounter-${enc.id}-location-${idx}`}
+                                    resource={locationRes}
+                                    getDisplayForRef={getDisplayForRef}
+                                  />
+                                );
+                              }
+                              return null;
+                            }) || <Text c="dimmed" size="sm">No locations found for this encounter.</Text>}
+                          </Stack>
+                        </Stack>
+                      </Paper>
+
+                      {/* Diagnostic Reports - only those with encounter reference */}
+                      <Paper withBorder p="md" bg="indigo.0">
+                        <Stack gap="sm">
+                          <Group>
+                            <Title order={6} c="indigo">Diagnostic Reports</Title>
+                            <Badge size="sm" color="indigo" variant="outline">
+                              {Object.entries(refMap).filter(([key, resource]) =>
+                                resource && resource.resourceType === "DiagnosticReport" &&
+                                resource.encounter?.reference === `Encounter/${enc.id}`
+                              ).length} report(s)
+                            </Badge>
+                          </Group>
+                          <Stack gap="sm">
+                            {Object.entries(refMap).map(([key, resource]) => {
+                              if (resource && resource.resourceType === "DiagnosticReport" &&
+                                  resource.encounter?.reference === `Encounter/${enc.id}`) {
+                                return (
+                                  <ResourceCard
+                                    key={`encounter-${enc.id}-diagnosticreport-${key}`}
+                                    resource={resource}
+                                    getDisplayForRef={getDisplayForRef}
+                                  />
+                                );
+                              }
+                              return null;
+                            })}
+                          </Stack>
+                        </Stack>
+                      </Paper>
+
                     </Stack>
                   </Accordion.Panel>
                 </Accordion.Item>

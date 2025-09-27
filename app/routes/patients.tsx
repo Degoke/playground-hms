@@ -3,7 +3,7 @@ import { Link, useLoaderData, Form } from "react-router";
 import { Table, Title, Anchor, Group, Button, Text, TextInput, Select } from "@mantine/core";
 import { SkeletonLoader } from "~/components/SkeletonLoader";
 import { getResources, getByUrl } from "~/services/fhir.service";
-import { requireAuth, getCurrentUser } from "~/lib/auth";
+import { requireAuth, getCurrentUser, isSuperAdmin } from "~/lib/auth";
 import { useNavigationState } from "~/hooks/useNavigationState";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -13,10 +13,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   const pageUrl = url.searchParams.get("pageUrl");
   const q = url.searchParams.get("q") ?? undefined;
   const searchBy = url.searchParams.get("searchBy") ?? "text";
+  const organizationFilter = url.searchParams.get("organization");
   const params: Record<string, unknown> = { _count: 20 };
   
-  // Filter by organization if user has organization ID
-  if (currentUser?.organizationId) {
+  // For superadmin, allow organization filtering via query param
+  if (isSuperAdmin(request) && organizationFilter) {
+    params.organization = organizationFilter;
+  } else if (!isSuperAdmin(request) && currentUser?.organizationId) {
+    // Regular users are filtered by their organization
     params.organization = currentUser.organizationId;
   }
   
@@ -25,11 +29,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     else params._text = q;
   }
   const data = pageUrl ? await getByUrl(pageUrl) : await getResources("Patient", params);
-  return { data, q, searchBy, currentUser };
+  return { data, q, searchBy, currentUser, isSuperAdmin: isSuperAdmin(request) };
 }
 
 export default function PatientsPage() {
-  const { data, q, searchBy, currentUser } = useLoaderData<typeof loader>();
+  const { data, q, searchBy, currentUser, isSuperAdmin } = useLoaderData<typeof loader>();
   const { isNavigating, isSearching } = useNavigationState();
 
   const rows = (data.items as any[]).map((patient: any) => (
@@ -50,8 +54,8 @@ export default function PatientsPage() {
       <Group justify="space-between" mb="md">
         <div>
           <Title order={2}>Patients</Title>
-          {currentUser?.organizationId && (
-            <Text size="sm" c="dimmed">Filtered by organization: {currentUser.organizationId}</Text>
+          {isSuperAdmin && (
+            <Text size="sm" c="dimmed">Super Admin View - All Organizations</Text>
           )}
         </div>
         <Button component={Link} to="/patients/new">Create New Patient</Button>

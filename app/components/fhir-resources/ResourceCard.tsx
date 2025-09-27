@@ -5,6 +5,9 @@ import { ObservationCard } from "./ObservationCard";
 import { PractitionerCard } from "./PractitionerCard";
 import { OrganizationCard } from "./OrganizationCard";
 import { EncounterCard } from "./EncounterCard";
+import { ProcedureCard } from "./ProcedureCard";
+import { LocationCard } from "./LocationCard";
+import { DiagnosticReportCard } from "./DiagnosticReportCard";
 import { Card, Text } from "@mantine/core";
 
 interface ResourceCardProps {
@@ -30,6 +33,20 @@ export function ResourceCard({ resource, getDisplayForRef }: ResourceCardProps) 
     case "Observation":
       return <ObservationCard resource={resource} />;
     
+    case "Procedure":
+      return <ProcedureCard resource={resource} />;
+
+    case "Location":
+      return <LocationCard resource={resource} />;
+
+    case "DiagnosticReport":
+      return (
+        <DiagnosticReportCard
+          resource={resource}
+          {...({ getDisplayForRef: getDisplayForRef || (() => "") } as any)}
+        />
+      );
+
     case "Practitioner":
       return <PractitionerCard resource={resource} />;
     

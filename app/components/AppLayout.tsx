@@ -15,11 +15,11 @@ export function AppLayout({ currentUser, children }: AppLayoutProps) {
 
   // Role-based navigation
   const allNavLinks = [
-    { href: "/patients", label: "Patients", icon: <IconUsers size={16} stroke={1.5} />, roles: ["admin", "practitioner"] },
-    { href: "/practitioners", label: "Practitioners", icon: <IconStethoscope size={16} stroke={1.5} />, roles: ["admin"] },
-    { href: "/encounters", label: "Encounters", icon: <IconList size={16} stroke={1.5} />, roles: ["admin", "practitioner"] },
-    { href: "/appointments", label: "Appointments", icon: <IconCalendar size={16} stroke={1.5} />, roles: ["admin", "practitioner"] },
-    { href: "/organization", label: "Organization", icon: <IconBuilding size={16} stroke={1.5} />, roles: ["admin", "practitioner"] },
+    { href: "/patients", label: "Patients", icon: <IconUsers size={16} stroke={1.5} />, roles: ["admin", "superadmin", "practitioner"] },
+    { href: "/practitioners", label: "Practitioners", icon: <IconStethoscope size={16} stroke={1.5} />, roles: ["admin", "superadmin"] },
+    { href: "/encounters", label: "Encounters", icon: <IconList size={16} stroke={1.5} />, roles: ["admin", "superadmin", "practitioner"] },
+    { href: "/appointments", label: "Appointments", icon: <IconCalendar size={16} stroke={1.5} />, roles: ["admin", "superadmin", "practitioner"] },
+    { href: "/organization", label: "Organization", icon: <IconBuilding size={16} stroke={1.5} />, roles: ["admin", "superadmin", "practitioner"] },
   ];
 
   const navLinks = currentUser ? allNavLinks.filter(link => 
@@ -42,11 +42,16 @@ export function AppLayout({ currentUser, children }: AppLayoutProps) {
                 {currentUser ? (
                   <Group gap="xs">
                     <Text size="sm" c="dimmed">Logged in as:</Text>
-                    <Badge color={currentUser.role === "admin" ? "blue" : "green"} variant="light">
+                    <Badge color={
+                      currentUser.role === "superadmin" ? "red" : 
+                      currentUser.role === "admin" ? "blue" : "green"
+                    } variant="light">
                       {currentUser.userName}
                     </Badge>
                     <Text size="xs" c="dimmed">({currentUser.role})</Text>
-                    <Text size="xs" c="dimmed">Org: {currentUser.organizationId}</Text>
+                    <Text size="xs" c="dimmed">
+                      Org: {currentUser.role === "superadmin" ? "All Organizations" : currentUser.organizationId}
+                    </Text>
                     <Form method="post" action="/logout">
                       <Button 
                         variant="default" 

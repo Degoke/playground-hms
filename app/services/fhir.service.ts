@@ -1,10 +1,19 @@
 import axios from "axios";
 
+// Resolve base URL and optional token from environment (Vite requires direct property access)
+const FHIR_BASE_URL = import.meta.env.VITE_FHIR_BASE_URL as string | undefined;
+const FHIR_TOKEN = import.meta.env.VITE_FHIR_TOKEN as string | undefined;
+
+if (!FHIR_BASE_URL) {
+  console.error("Missing VITE_FHIR_BASE_URL. Set it in your .env file.");
+}
+
 const fhirClient = axios.create({
-  baseURL: "http://hapi.fhir.org/baseR4",
+  baseURL: FHIR_BASE_URL,
   headers: {
     "Content-Type": "application/fhir+json",
     Accept: "application/fhir+json",
+    ...(FHIR_TOKEN ? { Authorization: `Bearer ${FHIR_TOKEN}` } : {}),
   },
 });
 
@@ -44,7 +53,6 @@ export const getResources = async (resourceType: string, params: Record<string, 
       }
     }
     const response = await fhirClient.get(`/${resourceType}?${searchParams.toString()}`);
-    console.log(response.data);
     return parseBundle(response.data as FhirBundle);
   } catch (error) {
     console.error(`Error fetching ${resourceType}:`, error);
@@ -54,27 +62,30 @@ export const getResources = async (resourceType: string, params: Record<string, 
 
 export const getByUrl = async (url: string) => {
   try {
-    // If it's a relative URL, construct the full URL
-    const fullUrl = url.startsWith('http') ? url : `http://hapi.fhir.org/baseR4/${url}`;
-    
-    // Use axios directly to respect absolute URLs
-    const response = await axios.get(fullUrl, {
-      headers: {
-        "Content-Type": "application/fhir+json",
-        Accept: "application/fhir+json",
-      },
-    });
-    
-    // Check if the response is a bundle or a single resource
-    if (response.data.resourceType === 'Bundle') {
-      return parseBundle(response.data as FhirBundle);
-    } else {
-      // Single resource
-      return response.data;
+    const isAbsolute = /^https?:\/\//i.test(url);
+
+    if (isAbsolute) {
+      const response = await axios.get(url, {
+        headers: {
+          "Content-Type": "application/fhir+json",
+          Accept: "application/fhir+json",
+          ...(FHIR_TOKEN ? { Authorization: `Bearer ${FHIR_TOKEN}` } : {}),
+        },
+      });
+      return response.data.resourceType === 'Bundle'
+        ? parseBundle(response.data as FhirBundle)
+        : { items: [response.data], total: 1, nextUrl: undefined, prevUrl: undefined, included: {} };
     }
+
+    // Relative URL - use configured FHIR base via the axios instance
+    const normalized = `/${url.replace(/^\/+/,'')}`;
+    const response = await fhirClient.get(normalized);
+    return response.data.resourceType === 'Bundle'
+      ? parseBundle(response.data as FhirBundle)
+      : { items: [response.data], total: 1, nextUrl: undefined, prevUrl: undefined, included: {} };
   } catch (error) {
     console.error(`Error fetching by url: ${url}`, error);
-    return null;
+    return { items: [], total: 0, nextUrl: undefined, prevUrl: undefined, included: {} };
   }
 };
 

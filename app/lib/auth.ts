@@ -2,7 +2,8 @@ import { redirect } from "react-router";
 
 const SESSION_COOKIE = "session";
 const ADMIN_USER = { username: "admin", password: "admin123" } as const;
-const PRACTITIONER_PASSWORD = "practitioner123";
+const SUPERADMIN_USER = { username: "superadmin", password: "superadmin123" } as const;
+const PRACTITIONER_PASSWORD = "admin123";
 
 export function parseCookies(cookieHeader: string | null | undefined): Record<string, string> {
   const cookies: Record<string, string> = {};
@@ -58,7 +59,8 @@ export function clearLoginCookie(): string {
 }
 
 export function verifyCredentials(username: string, password: string): boolean {
-  return username === ADMIN_USER.username && password === ADMIN_USER.password;
+  return (username === ADMIN_USER.username && password === ADMIN_USER.password) ||
+         (username === SUPERADMIN_USER.username && password === SUPERADMIN_USER.password);
 }
 
 export function verifyPractitionerCredentials(practitionerId: string, password: string): boolean {
@@ -74,6 +76,16 @@ export function requireRole(request: Request, requiredRole: string) {
   if (!hasRole(request, requiredRole)) {
     throw redirect("/unauthorized");
   }
+}
+
+export function isSuperAdmin(request: Request): boolean {
+  const user = getCurrentUser(request);
+  return user?.role === "superadmin";
+}
+
+export function isSuperAdminOrAdmin(request: Request): boolean {
+  const user = getCurrentUser(request);
+  return user?.role === "superadmin" || user?.role === "admin";
 }
 
 

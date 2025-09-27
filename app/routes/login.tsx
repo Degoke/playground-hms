@@ -15,7 +15,8 @@ export async function action({ request }: Route.ActionArgs) {
   const organizationId = String(formData.get("organizationId") || "");
   const redirectTo = String(formData.get("redirectTo") || "/patients");
 
-  if (!organizationId) {
+  // Organization is required for all roles except superadmin
+  if (!organizationId && role !== "admin") {
     return { error: "Please select an organization." };
   }
 
@@ -23,7 +24,11 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (role === "admin") {
     if (verifyCredentials(username, password)) {
-      userData = { userId: "admin", role: "admin", userName: "Administrator", organizationId };
+      const actualRole = username === "superadmin" ? "superadmin" : "admin";
+      const actualUserName = username === "superadmin" ? "Super Administrator" : "Administrator";
+      // Superadmin doesn't need organizationId, use empty string
+      const finalOrgId = actualRole === "superadmin" ? "" : organizationId;
+      userData = { userId: username, role: actualRole, userName: actualUserName, organizationId: finalOrgId };
     }
   } else if (role === "practitioner") {
     if (practitionerId && verifyPractitionerCredentials(practitionerId, password)) {
@@ -150,7 +155,7 @@ export default function LoginPage() {
           value={selectedOrganization}
           onChange={(value) => setSelectedOrganization(value || "")}
           searchable
-          required
+          required={selectedRole !== "admin"}
         />
         
         <Stack gap="md" mt="md">
@@ -158,7 +163,7 @@ export default function LoginPage() {
             <TextInput 
               name="username" 
               label="Username" 
-              placeholder="admin" 
+              placeholder="admin or superadmin" 
               required 
               defaultValue="admin" 
             />
